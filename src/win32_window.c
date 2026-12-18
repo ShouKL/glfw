@@ -1013,6 +1013,20 @@ static LRESULT CALLBACK windowProc(HWND hWnd, UINT uMsg,
 
             // For custom frames
 
+            // 最大化时系统会按"边框外扩"摆放窗口（例如 2560x1440 屏上是
+            // (-8,-8) 2576x1408），而下面只收缩左右下、不收缩顶部，
+            // 于是客户区顶部落到屏幕外，表现为标题栏被削掉一条。
+            // 这里直接把客户区设为显示器工作区，最大化时内容完整可见。
+			if (IsZoomed(hWnd))
+			{
+				MONITORINFO mi;
+				ZeroMemory(&mi, sizeof(mi));
+				mi.cbSize = sizeof(mi);
+				GetMonitorInfo(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST), &mi);
+				((NCCALCSIZE_PARAMS*)lParam)->rgrc[0] = mi.rcWork;
+				return 0;
+			}
+
             // Shrink client area by border thickness so we can
             // resize window and see borders
 			const int resizeBorderX = GetSystemMetrics(SM_CXFRAME);
@@ -1157,7 +1171,9 @@ static LRESULT CALLBACK windowProc(HWND hWnd, UINT uMsg,
                 mmi->ptMaxTrackSize.y = window->maxheight + yoff;
             }
 
-            if (!window->decorated)
+            // 自定义标题栏（titlebar=false）即使 decorated=true 也按无边框处理：
+            // 否则最大化时会带上边框外扩，客户区顶部跑到屏幕外。
+            if (!window->decorated || !_glfw.hints.window.titlebar)
             {
                 MONITORINFO mi;
                 const HMONITOR mh = MonitorFromWindow(window->win32.handle,
